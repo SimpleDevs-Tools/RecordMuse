@@ -15,6 +15,7 @@ import pyqtgraph as pg
 from pyqtgraph.Qt import QtCore, QtWidgets
 
 import stream_info
+from phone import paired_record
 
 # ===================== ARGUMENTS =====================
 
@@ -23,6 +24,7 @@ parser.add_argument('-c', '--config', help="Path to a preset configuration `.yam
 parser.add_argument('-d', '--dir', help='Provide an output directory where all files are to be saved.', type=str, default=None)
 parser.add_argument('-rd', '--record_duration', help="If toggled, you can define for how long the recording runs for, in seconds.", type=float)
 parser.add_argument('-v', '--visualize', help="Enable live visualization (PyQtGraph windows). Disabling visualizations may help with improving performance.", action="store_true")
+parser.add_argument("--phone", help="Optional Phone IMU IP address")
 args = parser.parse_args()
 
 # ===================== CONFIG =====================
@@ -296,4 +298,4 @@ def record():
 # ===================== OPERATION =====================
 
 if __name__ == "__main__":
-    record()
+    paired_record(record, args.phone, outdir)

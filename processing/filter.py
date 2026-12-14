@@ -1,8 +1,6 @@
 import numpy as np
 import pandas as pd
 from scipy.signal import iirnotch, filtfilt, welch, butter
-import matplotlib.pyplot as plt
-import sys
 import argparse
 from pathlib import Path
 
@@ -37,7 +35,10 @@ def filter_eeg(
     apply_bandpass:bool=False, 
     outpath:str = None,
     plot_outdir:str = None,
-    verbose:bool=True
+    verbose:bool=True,
+    *,
+    plot:bool=False,
+    plot_channels:list[str] | None = None,
 ):
 
     # ===================== READING =====================
@@ -54,6 +55,11 @@ def filter_eeg(
     for ch in EEG_CHANNELS:
         if ch not in df.columns:
             raise ValueError(f"Missing EEG channel: {ch}")
+
+    channels_to_plot = dict.fromkeys(plot_channels or EEG_CHANNELS) if plot else ()
+    for channel in channels_to_plot:
+        if channel not in EEG_CHANNELS:
+            raise ValueError(f"Unknown plot channel: {channel}")
 
     eeg_data = df[EEG_CHANNELS].values
     for ch in range(eeg_data.shape[1]):
@@ -114,31 +120,30 @@ def filter_eeg(
 
     if verbose: print(f"Filtered EEG saved to: {outpath}")
 
-    # ===================== OPTIONAL QC PLOT =====================
+    if plot:
+        from matplotlib.figure import Figure
 
-    if verbose: print("Plotting PSD (channel TP9) for verification...")
-    f_raw, pxx_raw = welch(eeg_data[:, 0], FS, nperseg=1024)
-    f_filt, pxx_filt = welch(filtered[:, 0], FS, nperseg=1024)
+        plot_dir = Path(plot_outdir) if plot_outdir is not None else outpath.parent / "plots"
+        plot_dir.mkdir(parents=True, exist_ok=True)
+        filtered_label = "60 Hz Notched + 1–40 Hz Bandpass" if apply_bandpass else "60 Hz Notched"
+        figure = Figure(figsize=(8, 3 * len(channels_to_plot)), layout="tight")
+        axes = figure.subplots(len(channels_to_plot), 1, sharex=True, squeeze=False)
+        for channel, axis in zip(channels_to_plot, axes[:, 0]):
+            index = EEG_CHANNELS.index(channel)
+            f_raw, pxx_raw = welch(eeg_data[:, index], FS, nperseg=1024)
+            f_filt, pxx_filt = welch(filtered[:, index], FS, nperseg=1024)
 
-    plt.figure(figsize=(8, 4))
-    plt.semilogy(f_raw, pxx_raw, label="Raw")
-    plt.semilogy(f_filt, pxx_filt, label="60 Hz Notched")
-    plt.xlim(0, 100)
-    plt.xlabel("Frequency (Hz)")
-    plt.ylabel("Power")
-    plt.title("EEG Power Spectral Density (TP9)")
-    plt.legend()
-    plt.tight_layout()
+            axis.semilogy(f_raw, pxx_raw, label="Raw")
+            axis.semilogy(f_filt, pxx_filt, label=filtered_label)
+            axis.set(xlim=(0, 100), ylabel="Power",
+                     title=f"EEG Power Spectral Density ({channel})")
+            axis.legend()
 
-    # Save figure
-    if plot_outdir is not None: plot_outdir = Path(plot_outdir)
-    else:                       plot_outdir = outpath.parent / "plots"
-    plot_outdir.mkdir(parents=True, exist_ok=True)
-    plot_outpath = plot_outdir / f"{outpath.stem}.png"
-    plt.savefig(plot_outpath, bbox_inches='tight', dpi=300)
-    plt.show()
+        axes[-1, 0].set_xlabel("Frequency (Hz)")
+        plot_path = plot_dir / f"{outpath.stem}.png"
+        figure.savefig(plot_path, bbox_inches="tight", dpi=300)
+        if verbose: print(f"PSD plot saved to: {plot_path}")
 
-    # Return the outpath
     return outpath
 
 
@@ -151,10 +156,17 @@ if __name__ == "__main__":
     parser.add_argument('-b', '--apply_bandpass', help="Should we apply bandpass filtering?", action="store_true")
     parser.add_argument('-op', '--outpath', help="Providing the path to where the filtered EEG ought to be saved. Can be either a filepath (with extension) or just a directory.", type=str, default=None)
     parser.add_argument('-v', '--verbose', help="Print statements to track how the operation is going?", action="store_true")
+    parser.add_argument('--plot', action='store_true', help="Save one PNG with power spectral density plots for the selected channels.")
+    parser.add_argument('--plot-outdir', help="Plot output directory (default: plots beside the filtered CSV).")
+    parser.add_argument('--plot-channels', nargs='*', choices=EEG_CHANNELS,
+                        help="Channels to plot (default: all EEG channels). Quote names containing spaces.")
     args = parser.parse_args()
     filter_eeg(
         args.filepath, 
         apply_bandpass=args.apply_bandpass, 
         outpath=args.outpath,
-        verbose=args.verbose
+        plot_outdir=args.plot_outdir,
+        verbose=args.verbose,
+        plot=args.plot,
+        plot_channels=args.plot_channels,
     )
