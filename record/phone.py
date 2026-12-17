@@ -9,6 +9,9 @@ from pathlib import Path
 
 def request(host, code, command, directory=None):
     with socket.create_connection((host, 8765), timeout=4) as sock:
+        if command.startswith("start "):
+            # Opening the preferred camera and then its backup can take two timeouts.
+            sock.settimeout(12)
         before = time.time_ns()
         sock.sendall(f"{code} {command}\n".encode())
         with sock.makefile("rb") as stream:

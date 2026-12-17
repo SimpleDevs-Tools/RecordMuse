@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 from scipy.signal import welch
 
 TIMESTAMP_COLUMNS = ['TimeStamp', 'unix_ms', 'unix_ts', 'lsl_unix_ts']
+CHANNEL_COLUMNS = ['TP9', 'AF7', 'AF8', 'TP10', 'Right AUX', 'Left AUX']
 
 # ============ VALIDATION FUNCTIONS ============
 
@@ -41,7 +42,7 @@ def normalize(
     exp_df  = pd.read_csv(exp_src)
 
     # Identify EEG channel columns
-    channel_cols = [c for c in rest_df.columns if c not in TIMESTAMP_COLUMNS]
+    channel_cols = [c for c in rest_df.columns if c in CHANNEL_COLUMNS]
 
     # Sanity check
     missing = set(channel_cols) - set(exp_df.columns)
